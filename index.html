@@ -73,19 +73,32 @@ ajuste();document.fonts&&document.fonts.ready.then(ajuste);addEventListener('loa
 figure img{filter:grayscale(1) sepia(.32) contrast(1.05) brightness(1.02)}
 </style>
 <!--pager:debut--><style>
-.pg main{display:none!important}
-.pg .wrap{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
-#book{cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
-#book{position:relative;margin:0 -18px;overflow:hidden;overflow:clip;min-height:100vh;touch-action:pan-y pinch-zoom}
-.pgp{display:none;background:var(--bg);padding:18px 18px 24px;min-height:100vh}
+html.pg,html.pg body{height:100%;overflow:hidden}
+.pg .wrap{display:none}
+#book{position:fixed;inset:0;z-index:10;overflow:hidden;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:pan-y pinch-zoom}
+.pgp{display:none;position:absolute;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y pinch-zoom;background:var(--bg);padding:env(safe-area-inset-top) 18px calc(28px + env(safe-area-inset-bottom));outline:0}
 .pgp.cur,.pgp.other{display:block}
-.pgp.other{position:absolute;left:0;right:0}
-.pgp.cur{position:relative}
 .pgp>*{max-width:620px;margin-left:auto;margin-right:auto}
+.pgp>nav{margin-bottom:16px}
+.pgp h2{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.folio{font:400 .8rem 'Source Serif 4',Georgia,serif;color:var(--mute);white-space:nowrap}
+.folio a{color:inherit;margin-right:10px}
 .pgp article{border:0}
 .pgp .joke{margin-top:0;border-top:0;padding-top:0}
+.pgp.une>header{padding-top:12px}
+.tete{display:block;color:inherit;text-decoration:none}
+.tete .k{display:block;margin-bottom:2px}
+.tete strong{display:block;font:700 1.02rem/1.2 'Playfair Display',Georgia,serif;margin-bottom:5px}
+.tete span.r{display:block;font-size:.84rem;line-height:1.42}
+.tete em{display:block;text-align:right;font-size:.76rem;color:var(--red);margin-top:4px}
+.manchette{border-bottom:3px double var(--ink);padding-bottom:12px;margin-bottom:14px}
+.manchette img{width:100%;height:auto;aspect-ratio:16/9;object-fit:cover;display:block;margin-bottom:10px;filter:grayscale(1) sepia(.32) contrast(1.05) brightness(1.02)}
+.manchette strong{font-size:1.65rem;line-height:1.12}
+.manchette span.r{font-size:.95rem}
+.colonnes{columns:2;column-gap:24px;column-rule:1px solid var(--rule)}
+.colonnes .tete{break-inside:avoid;border-bottom:1px solid var(--rule);padding-bottom:10px;margin-bottom:12px;hyphens:auto}
 .pgp.haut{z-index:2}
-.corne{position:absolute;left:0;z-index:3;overflow:visible;pointer-events:none}
+.corne{position:absolute;left:0;top:0;z-index:3;overflow:visible;pointer-events:none}
 .corne .verso{filter:drop-shadow(-7px 5px 11px rgba(45,28,8,.38))}
 nav a[aria-current]{background:#111;color:#fff;border-radius:2px;box-shadow:0 0 0 3px #111}
 nav{padding-left:3px;padding-right:3px}
@@ -98,34 +111,55 @@ if(!main)return;
 const book=document.createElement('div');book.id='book';
 const NS='http://www.w3.org/2000/svg';
 const pages=[];
-const add=(sec,titre,el)=>{const p=document.createElement('div');p.className='pgp';
-  if(titre){const h=document.createElement('h2');h.textContent=titre;p.append(h)}
-  const c=el.cloneNode(true);c.removeAttribute('id');p.append(c);book.append(p);pages.push({sec,el:p})};
-main.querySelectorAll(':scope>section').forEach(s=>{const a=s.querySelectorAll('article'),t=s.querySelector('h2').textContent;
-  a.forEach((x,i)=>add(s.id,t+' · '+(i+1)+'/'+a.length,x))});
-const j=main.querySelector('.joke');if(j)add('blague','',j);
-main.after(book);document.documentElement.classList.add('pg');
+const feuille=(sec,cls)=>{const p=document.createElement('div');p.className='pgp'+(cls?' '+cls:'');p.tabIndex=-1;
+  book.append(p);pages.push({sec,el:p,cls:p.className});return p};
+const une=feuille('une','une');
+const secs=[...main.querySelectorAll(':scope>section')];
+const add=(sec,titre,el)=>{const p=feuille(sec),n=pages.length;p.append(nav.cloneNode(true));
+  const h=document.createElement('h2'),t=document.createElement('span'),f=document.createElement('span');
+  t.textContent=titre;f.className='folio';f.innerHTML='<a href="#une">La Une</a>page '+n;h.append(t,f);p.append(h);
+  const c=el.cloneNode(true);c.removeAttribute('id');p.append(c);return n};
+const tetes=[];
+secs.forEach(s=>{const t=s.querySelector('h2').textContent;
+  s.querySelectorAll('article').forEach((x,k)=>{const n=add(s.id,t,x);if(!k)tetes.push({x,t,n,sec:s.id})})});
+const j=main.querySelector('.joke');if(j)add('blague','La blague du jour',j.cloneNode(true)),
+  pages[pages.length-1].el.querySelector('.joke>h2')?.remove();
+const pied=document.querySelector('footer');if(pied)pages[pages.length-1].el.append(pied.cloneNode(true));
+// la Une : le titre du journal et le premier article de chaque rubrique, avec son numéro de page
+const tete=document.querySelector('header');if(tete)une.append(tete.cloneNode(true));
+une.append(nav.cloneNode(true));
+const resume=t=>{const m=t.match(/^.{40,}?[.!?…](?=\s+[A-ZÀÉÈÎÔÇ«0-9])/);return m?m[0]:t};
+const colonnes=document.createElement('div');colonnes.className='colonnes';
+tetes.forEach((o,k)=>{const a=document.createElement('a');a.className='tete'+(k?'':' manchette');a.href='#p'+o.n;a.lang='fr';
+  const img=o.x.querySelector('img');
+  if(!k&&img){const m=document.createElement('img');m.src=img.getAttribute('src');m.alt=img.alt;a.append(m)}
+  const ajoute=(tag,cls,texte)=>{const e=document.createElement(tag);if(cls)e.className=cls;e.textContent=texte;a.append(e)};
+  ajoute('span','k',o.t);ajoute('strong','',o.x.querySelector('h3')?.textContent||'');
+  ajoute('span','r',resume(o.x.querySelector('p')?.textContent||''));ajoute('em','','Lire page '+o.n);
+  k?colonnes.append(a):une.append(a)});
+une.append(colonnes);
+document.body.append(book);document.documentElement.classList.add('pg');
 const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let list=[],i=0,tour=null,anim=0;
 const filtre=()=>pages;
 function images(){[i-1,i,i+1].forEach(n=>list[n]&&list[n].el.querySelectorAll('img').forEach(m=>m.loading='eager'))}
-function montre(){book.querySelectorAll('.corne').forEach(s=>s.remove());pages.forEach(p=>{p.el.className='pgp';p.el.removeAttribute('style')});
-  list[i].el.classList.add('cur');images();repereMenu()}
-function repereMenu(){nav.querySelectorAll('a').forEach(a=>{
-  if(a.hash!=='#'+list[i].sec){a.removeAttribute('aria-current');return}
-  a.setAttribute('aria-current','true');
-  const r=a.getBoundingClientRect(),n=nav.getBoundingClientRect();
-  if(r.left<n.left)nav.scrollLeft-=n.left-r.left;else if(r.right>n.right)nav.scrollLeft+=r.right-n.right})}
-const repere=()=>book.getBoundingClientRect().top+scrollY-nav.offsetHeight;
+function montre(){book.querySelectorAll('.corne').forEach(s=>s.remove());pages.forEach(p=>{p.el.className=p.cls;p.el.removeAttribute('style')});
+  list[i].el.classList.add('cur');images();list[i].el.focus({preventScroll:true})}
+function reperes(){pages.forEach(p=>p.el.querySelectorAll(':scope>nav a').forEach(a=>{
+  if(a.hash==='#'+p.sec)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')}))}
+// taille du menu : la plus grande qui tient sur une ligne
+function menu(){const n=list[i].el.querySelector(':scope>nav');if(!n)return;const r=document.documentElement.style;
+  r.setProperty('--menu','10px');
+  const l=[...n.children].reduce((t,a)=>t+a.getBoundingClientRect().width,0),libre=n.clientWidth-6-4*(n.children.length-1)-2;
+  r.setProperty('--menu',Math.min(16,Math.floor(100*libre/l)/10)+'px')}
 // page qui se corne : la feuille se plie le long d'une ligne oblique, le coin du bas part le premier
 function debut(d){const cible=list[i+d];if(!cible)return false;
-  const o=Math.max(0,scrollY-repere()),a=list[i].el,b=cible.el;
-  b.classList.add('other');b.style.top=o+'px';
+  const a=list[i].el,b=cible.el;
+  b.classList.add('other');b.scrollTop=0;
   const haut=d>0?a:b,bas=d>0?b:a;haut.classList.add('haut');bas.classList.add('bas');
-  const r=haut.getBoundingClientRect(),W=r.width,H=r.height;
-  const y0=Math.max(0,-r.top),y1=Math.max(y0+200,Math.min(H,innerHeight-r.top));
+  const W=book.clientWidth,H=book.clientHeight,y0=0,y1=H;
   const svg=document.createElementNS(NS,'svg');svg.setAttribute('class','corne');
-  svg.setAttribute('width',W);svg.setAttribute('height',H);svg.style.top=haut.offsetTop+'px';
+  svg.setAttribute('width',W);svg.setAttribute('height',H);
   svg.innerHTML='<defs><linearGradient id="g-ombre" gradientUnits="userSpaceOnUse">'+
     '<stop offset="0" stop-color="#2d1c08" stop-opacity=".42"/><stop offset=".35" stop-color="#2d1c08" stop-opacity=".16"/><stop offset="1" stop-color="#2d1c08" stop-opacity="0"/></linearGradient>'+
     '<linearGradient id="g-verso" gradientUnits="userSpaceOnUse">'+
@@ -159,14 +193,14 @@ function fin(ok){const de=tour.p,a=ok?1:0,t0=performance.now(),duree=calme?0:250
     pose(de+(a-de)*(de?1-Math.pow(1-k,3):e));
     if(k<1){anim=requestAnimationFrame(pas);return}
     anim=0;const d=tour.d;tour=null;
-    if(ok){i+=d;if(scrollY>repere())scrollTo({top:repere(),behavior:'instant'})}
+    if(ok)i+=d;
     montre()};
   anim=requestAnimationFrame(pas)}
 function tourne(d){if(tour||anim)return;if(debut(d))fin(true)}
 // clic ou toucher : moitié droite = page suivante, moitié gauche = page précédente
 let glisse=0;
 document.addEventListener('click',e=>{
-  if(e.defaultPrevented||e.timeStamp-glisse<400||e.target.closest('a,button,summary,details,nav,header,#splash'))return;
+  if(e.defaultPrevented||e.timeStamp-glisse<400||e.target.closest('a,button,summary,details,nav,#splash'))return;
   tourne(e.clientX>innerWidth/2?1:-1)});
 addEventListener('keydown',e=>{if(e.key==='ArrowRight')tourne(1);if(e.key==='ArrowLeft')tourne(-1)});
 let x0,y0,t0,axe,dx;
@@ -184,16 +218,16 @@ const lache=(e,annule)=>{if(axe!=='x'||!tour||anim)return;
   fin(!annule&&(tour.p>.3||(v>.45&&Math.abs(dx)>30)))};
 book.addEventListener('touchend',e=>lache(e,false));
 book.addEventListener('touchcancel',e=>lache(e,true));
-// changer de rubrique garde la même position verticale qu'en tournant une page
-function synchro(){if(anim){cancelAnimationFrame(anim);anim=0}tour=null;
-  const avant=list[i];list=filtre();const h=location.hash.slice(1);
-  let n=list.findIndex(p=>p.sec===h);if(n<0)n=Math.max(0,list.indexOf(avant));
-  i=n;montre();
-  if(scrollY>repere())scrollTo({top:repere(),behavior:'instant'})}
-addEventListener('hashchange',()=>setTimeout(synchro,0));
-nav.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;
-  e.preventDefault();history.replaceState(null,'',a.hash);synchro()});
-synchro();
+// rubriques, retour à la Une et renvois « page n »
+function va(h){if(anim){cancelAnimationFrame(anim);anim=0}tour=null;
+  const p=h.match(/^p(\d+)$/);let n=p?+p[1]-1:list.findIndex(x=>x.sec===h);
+  i=n>=0&&n<list.length?n:0;montre();list[i].el.scrollTop=0;menu()}
+addEventListener('hashchange',()=>va(location.hash.slice(1)));
+book.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;
+  e.preventDefault();va(a.hash.slice(1))});
+list=filtre();reperes();va(location.hash.slice(1));
+document.fonts&&document.fonts.ready.then(menu);addEventListener('load',menu);
+addEventListener('resize',()=>{menu();if(tour&&!anim){tour=null;montre()}});
 })();
 </script><!--pager:fin-->
 </body></html>
