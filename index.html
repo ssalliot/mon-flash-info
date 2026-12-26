@@ -119,7 +119,7 @@ html.pg,html.pg body{height:100%;overflow:hidden}
 #book.double .pgp.d{left:50%}
 #book.double .pgp.g{padding-left:max(18px,env(safe-area-inset-left))}
 #book.double .pgp.d{padding-right:max(18px,env(safe-area-inset-right))}
-#book.double::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 26px);width:52px;z-index:6;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(60,38,10,.1) 40%,rgba(60,38,10,.28) 50%,rgba(60,38,10,.1) 60%,transparent)}
+#book.double::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 26px);width:52px;z-index:2;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(60,38,10,.1) 40%,rgba(60,38,10,.28) 50%,rgba(60,38,10,.1) 60%,transparent)}
 #book.double .pgp.dos{left:0;right:50%;z-index:4;transform-origin:0 0;display:block}
 .corne.lustre{z-index:5}
 /* feuilles opaques : chaque page forme un seul bloc, sans défilement pendant qu'elle tourne (sinon Safari laisse voir au travers) */
@@ -168,8 +168,9 @@ tetes.forEach((o,k)=>{const a=document.createElement('a');a.className='tete'+(k?
 une.append(colonnes);
 if(pages.length%2)feuille(pages[pages.length-1].sec);
 document.body.append(book);document.documentElement.classList.add('pg');
-const paysage=matchMedia('(orientation:landscape)');
-let double=paysage.matches;
+// paysage ou portrait : on mesure la place réellement disponible
+const enLarge=()=>book.clientWidth>book.clientHeight;
+let double=enLarge();
 const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let list=[],i=0,tour=null,anim=0;
 const filtre=()=>pages;
@@ -298,7 +299,14 @@ const accueil=()=>{if(location.hash)history.replaceState(null,'',location.pathna
 accueil();addEventListener('pageshow',e=>{if(e.persisted)accueil()});
 document.fonts&&document.fonts.ready.then(menu);addEventListener('load',menu);
 // rotation de l'écran ou fenêtre redimensionnée
-addEventListener('resize',()=>{if(anim){cancelAnimationFrame(anim);anim=0}tour=null;double=paysage.matches;montre();menu()});
+let taille='';
+function adapte(){const t=book.clientWidth+'x'+book.clientHeight;if(t===taille)return;taille=t;
+  if(anim){cancelAnimationFrame(anim);anim=0}tour=null;double=enLarge();montre();menu()}
+if(window.ResizeObserver)new ResizeObserver(adapte).observe(book);
+// filet de sécurité : sur iPad et iPhone, les nouvelles dimensions arrivent parfois après l'événement
+const plusTard=()=>[0,150,400,900].forEach(d=>setTimeout(adapte,d));
+addEventListener('resize',plusTard);addEventListener('orientationchange',plusTard);
+matchMedia('(orientation:landscape)').addEventListener?.('change',plusTard);
 })();
 </script><!--pager:fin-->
 </body></html>
