@@ -88,8 +88,7 @@ const j=main.querySelector('.joke');if(j)add('blague','',j);
 main.after(book);document.documentElement.classList.add('pg');
 const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let list=[],i=0,tour=null,anim=0;
-const metal=()=>location.hash==='#metal';
-const filtre=()=>pages.filter(p=>metal()?p.sec==='metal':p.sec!=='metal');
+const filtre=()=>pages;
 function images(){[i-1,i,i+1].forEach(n=>list[n]&&list[n].el.querySelectorAll('img').forEach(m=>m.loading='eager'))}
 function montre(){pages.forEach(p=>{p.el.className='pgp';p.el.removeAttribute('style')});
   list[i].el.classList.add('cur');images();repereMenu()}
@@ -143,7 +142,7 @@ function synchro(saut){if(anim){cancelAnimationFrame(anim);anim=0}tour=null;
   const avant=list[i];list=filtre();const h=location.hash.slice(1);
   let n=list.findIndex(p=>p.sec===h);if(n<0)n=Math.max(0,list.indexOf(avant));
   i=n;montre();
-  if(saut&&h){scrollTo({top:h==='metal'?0:repere(),behavior:'instant'})}}
+  if(saut&&h){scrollTo({top:repere(),behavior:'instant'})}}
 addEventListener('hashchange',()=>setTimeout(()=>synchro(true),0));
 nav.addEventListener('click',e=>{const a=e.target.closest('a');
   if(a&&a.hash===location.hash){e.preventDefault();synchro(true)}});
