@@ -80,6 +80,7 @@ footer{margin-top:24px;text-align:center;color:var(--mute);font-size:.82rem}
 #pgbar button{width:52px;height:44px;border:1px solid var(--ink);background:none;color:var(--ink);font:700 1.5rem/1 'Playfair Display',Georgia,serif;cursor:pointer}
 #pgbar button:disabled{opacity:.25}
 #pgbar span{min-width:6ch;text-align:center;font:italic 700 1rem 'Playfair Display',Georgia,serif}
+nav a[aria-current]{background:#ffd400;color:#111;border-radius:2px;box-shadow:0 0 0 3px #ffd400}
 </style>
 <script>
 (()=>{
@@ -105,7 +106,12 @@ const filtre=()=>pages.filter(p=>metal()?p.sec==='metal':p.sec!=='metal');
 function images(){[i-1,i,i+1].forEach(n=>list[n]&&list[n].el.querySelectorAll('img').forEach(m=>m.loading='eager'))}
 function montre(){pages.forEach(p=>{p.el.className='pgp';p.el.removeAttribute('style')});
   list[i].el.classList.add('cur');num.textContent=(i+1)+' / '+list.length;
-  prev.disabled=i===0;next.disabled=i===list.length-1;images()}
+  prev.disabled=i===0;next.disabled=i===list.length-1;images();repereMenu()}
+function repereMenu(){nav.querySelectorAll('a').forEach(a=>{
+  if(a.hash!=='#'+list[i].sec){a.removeAttribute('aria-current');return}
+  a.setAttribute('aria-current','true');
+  const r=a.getBoundingClientRect(),n=nav.getBoundingClientRect();
+  if(r.left<n.left)nav.scrollLeft-=n.left-r.left;else if(r.right>n.right)nav.scrollLeft+=r.right-n.right})}
 const repere=()=>book.getBoundingClientRect().top+scrollY-nav.offsetHeight;
 function debut(d){const cible=list[i+d];if(!cible)return false;
   const o=Math.max(0,scrollY-repere()),a=list[i].el,b=cible.el;
