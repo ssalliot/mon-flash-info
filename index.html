@@ -114,6 +114,14 @@ html.pg,html.pg body{height:100%;overflow:hidden}
 .colonnes{columns:2;column-gap:24px;column-rule:1px solid var(--rule)}
 .colonnes .tete{break-inside:avoid;border-bottom:1px solid var(--rule);padding-bottom:10px;margin-bottom:12px;hyphens:auto}
 .pgp.haut{z-index:2}
+/* paysage : deux pages côte à côte */
+#book.double .pgp.g{right:50%}
+#book.double .pgp.d{left:50%}
+#book.double .pgp.g{padding-left:max(18px,env(safe-area-inset-left))}
+#book.double .pgp.d{padding-right:max(18px,env(safe-area-inset-right))}
+#book.double::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 26px);width:52px;z-index:6;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(60,38,10,.1) 40%,rgba(60,38,10,.28) 50%,rgba(60,38,10,.1) 60%,transparent)}
+#book.double .pgp.dos{left:0;right:50%;z-index:4;transform-origin:0 0;display:block}
+.corne.lustre{z-index:5}
 .corne{position:absolute;left:0;top:0;z-index:3;overflow:visible;pointer-events:none}
 .corne .verso{filter:drop-shadow(-7px 5px 11px rgba(45,28,8,.38))}
 nav a[aria-current]{background:#111;color:#fff;border-radius:2px;box-shadow:0 0 0 3px #111}
@@ -153,13 +161,18 @@ tetes.forEach((o,k)=>{const a=document.createElement('a');a.className='tete'+(k?
   ajoute('span','r',resume(o.x.querySelector('p')?.textContent||''));ajoute('em','','Lire page '+o.n);
   k?colonnes.append(a):une.append(a)});
 une.append(colonnes);
+if(pages.length%2)feuille(pages[pages.length-1].sec);
 document.body.append(book);document.documentElement.classList.add('pg');
+const paysage=matchMedia('(orientation:landscape)');
+let double=paysage.matches;
 const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let list=[],i=0,tour=null,anim=0;
 const filtre=()=>pages;
-function images(){[i-1,i,i+1].forEach(n=>list[n]&&list[n].el.querySelectorAll('img').forEach(m=>m.loading='eager'))}
+function images(){for(let n=i-2;n<i+4;n++)list[n]&&list[n].el.querySelectorAll('img').forEach(m=>m.loading='eager')}
 function montre(){book.querySelectorAll('.corne').forEach(s=>s.remove());pages.forEach(p=>{p.el.className=p.cls;p.el.removeAttribute('style')});
-  list[i].el.classList.add('cur');images();list[i].el.focus({preventScroll:true})}
+  book.classList.toggle('double',double);if(double)i-=i%2;
+  if(double){list[i].el.classList.add('cur','g');list[i+1].el.classList.add('cur','d')}else list[i].el.classList.add('cur');
+  images();list[i].el.focus({preventScroll:true})}
 function reperes(){pages.forEach(p=>p.el.querySelectorAll(':scope>nav a').forEach(a=>{
   if(a.hash==='#'+p.sec)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')}))}
 // taille du menu : la plus grande qui tient sur une ligne
@@ -168,7 +181,7 @@ function menu(){const n=list[i].el.querySelector(':scope>nav');if(!n)return;cons
   const l=[...n.children].reduce((t,a)=>t+a.getBoundingClientRect().width,0),libre=n.clientWidth-6-4*(n.children.length-1)-2;
   r.setProperty('--menu',Math.min(16,Math.floor(100*libre/l)/10)+'px')}
 // page qui se corne : la feuille se plie le long d'une ligne oblique, le coin du bas part le premier
-function debut(d){const cible=list[i+d];if(!cible)return false;
+function debut(d){if(double)return debutDouble(d);const cible=list[i+d];if(!cible)return false;
   const a=list[i].el,b=cible.el;
   b.classList.add('other');b.scrollTop=0;
   const haut=d>0?a:b,bas=d>0?b:a;haut.classList.add('haut');bas.classList.add('bas');
@@ -186,7 +199,7 @@ function debut(d){const cible=list[i+d];if(!cible)return false;
 function coupe(pts,f){const out=[];pts.forEach((a,k)=>{const b=pts[(k+1)%pts.length],fa=f(a),fb=f(b);
   if(fa>=0)out.push(a);
   if((fa>=0)!==(fb>=0)){const t=fa/(fa-fb);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}});return out}
-function pose(p){tour.p=p;const q=tour.d>0?p:1-p,{W,H,y0,y1,svg,haut}=tour;
+function pose(p){if(tour.double)return poseDouble(p);tour.p=p;const q=tour.d>0?p:1-p,{W,H,y0,y1,svg,haut}=tour;
   const t=Math.sin(Math.PI*q)*W*.2,x=(W+2)*(1-q),pente=-2*t/(y1-y0),x0=x+t;
   // normale au pli, tournée vers la partie soulevée
   const L=Math.hypot(1,pente),nx=1/L,ny=-pente/L;
@@ -203,12 +216,46 @@ function pose(p){tour.p=p;const q=tour.d>0?p:1-p,{W,H,y0,y1,svg,haut}=tour;
   const vers=(id,sens,long)=>{const g=svg.querySelector(id);
     g.setAttribute('x1',px);g.setAttribute('y1',ym);g.setAttribute('x2',px+sens*nx*long);g.setAttribute('y2',ym+sens*ny*long)};
   vers('#g-ombre',1,30+90*Math.sin(Math.PI*q));vers('#g-verso',-1,large)}
+// deux pages : la feuille de droite passe à gauche ; son verso est la page suivante
+const svgPli=(cls,dedans)=>{const s=document.createElementNS(NS,'svg');s.setAttribute('class','corne'+cls);
+  s.setAttribute('width',book.clientWidth);s.setAttribute('height',book.clientHeight);s.innerHTML=dedans;book.append(s);return s};
+function debutDouble(d){const b=d>0?i:i-2;if(b<0||b+3>=list.length)return false;
+  const [g,recto,verso,dessous]=[0,1,2,3].map(k=>list[b+k].el);
+  g.classList.add('cur','g');recto.classList.add('cur','d','haut');dessous.classList.add('cur','d');verso.classList.add('dos');
+  dessous.style.zIndex=1;if(d<0){verso.scrollTop=recto.scrollTop=0}else{verso.scrollTop=dessous.scrollTop=0}
+  const stops=l=>l.map(([o,c,a])=>'<stop offset="'+o+'" stop-color="'+c+'" stop-opacity="'+a+'"/>').join('');
+  const fond=svgPli('','<defs><linearGradient id="g-ombre" gradientUnits="userSpaceOnUse">'+stops([[0,'#2d1c08',.42],[.35,'#2d1c08',.16],[1,'#2d1c08',0]])+
+    '</linearGradient></defs><path class="ombre" fill="url(#g-ombre)"/><path class="verso" fill="#eee3c6"/>');
+  const lustre=svgPli(' lustre','<defs><linearGradient id="g-verso" gradientUnits="userSpaceOnUse">'+
+    stops([[0,'#3c260a',.4],[.08,'#3c260a',.14],[.2,'#fffaec',.45],[.45,'#fffaec',0],[1,'#3c260a',.08]])+'</linearGradient></defs><path fill="url(#g-verso)"/>');
+  tour={double:true,d,recto,verso,fond,lustre,W:book.clientWidth,H:book.clientHeight,p:0};pose(0);return true}
+function poseDouble(p){tour.p=p;const q=tour.d>0?p:1-p,{W,H,recto,verso,fond,lustre}=tour,w=W/2;
+  const t=Math.sin(Math.PI*q)*w*.2,xm=W-w*q,x0=xm+t,pente=-2*t/H,L=Math.hypot(1,pente),nx=1/L,ny=-pente/L;
+  const cote=c=>(c[0]-x0)*nx+c[1]*ny;
+  const miroir=c=>{const k=cote(c);return[c[0]-2*k*nx,c[1]-2*k*ny]};
+  const page=[[w,0],[W,0],[W,H],[w,H]];
+  const plat=coupe(page,c=>-cote(c)),leve=q>.001?coupe(page,cote):[];
+  const poly=pts=>pts.length>2?'polygon('+pts.map(c=>c[0].toFixed(1)+'px '+c[1].toFixed(1)+'px').join(',')+')':'polygon(0 0,0 0,0 0)';
+  recto.style.clipPath=q<=.001?'none':poly(plat.map(c=>[c[0]-w,c[1]]));
+  // position du verso : retourné sur la feuille, puis rabattu autour du pli
+  const o=miroir([W,0]),u=miroir([W-1,0]),v=miroir([W,1]);
+  verso.style.transform='matrix('+[u[0]-o[0],u[1]-o[1],v[0]-o[0],v[1]-o[1],o[0],o[1]].join(',')+')';
+  verso.style.clipPath=poly(leve.map(c=>[W-c[0],c[1]]));
+  const trace=pts=>pts.length>2?'M'+pts.map(c=>c[0].toFixed(1)+' '+c[1].toFixed(1)).join('L')+'Z':'';
+  const rabat=trace(leve.map(miroir));
+  fond.querySelector('.ombre').setAttribute('d',trace(leve));
+  fond.querySelector('.verso').setAttribute('d',rabat);
+  lustre.querySelector('path').setAttribute('d',rabat);
+  const px=xm,ym=H/2;
+  const vers=(svg,id,sens,long)=>{const g=svg.querySelector(id);
+    g.setAttribute('x1',px);g.setAttribute('y1',ym);g.setAttribute('x2',px+sens*nx*long);g.setAttribute('y2',ym+sens*ny*long)};
+  vers(fond,'#g-ombre',1,30+110*Math.sin(Math.PI*q));vers(lustre,'#g-verso',-1,Math.max(30,(W-xm)*nx))}
 function fin(ok){const de=tour.p,a=ok?1:0,t0=performance.now(),duree=calme?0:250+600*Math.abs(a-de);
   const pas=t=>{const k=duree?Math.min(1,(t-t0)/duree):1,e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
     pose(de+(a-de)*(de?1-Math.pow(1-k,3):e));
     if(k<1){anim=requestAnimationFrame(pas);return}
     anim=0;const d=tour.d;tour=null;
-    if(ok)i+=d;
+    if(ok)i+=double?2*d:d;
     montre()};
   anim=requestAnimationFrame(pas)}
 function tourne(d){if(tour||anim)return;if(debut(d))fin(true)}
@@ -236,7 +283,7 @@ book.addEventListener('touchcancel',e=>lache(e,true));
 // rubriques, retour à la Une et renvois « page n »
 function va(h){if(anim){cancelAnimationFrame(anim);anim=0}tour=null;
   const p=h.match(/^p(\d+)$/);let n=p?+p[1]-1:list.findIndex(x=>x.sec===h);
-  i=n>=0&&n<list.length?n:0;montre();list[i].el.scrollTop=0;menu()}
+  i=n>=0&&n<list.length?n:0;montre();list[i].el.scrollTop=0;if(double)list[i+1].el.scrollTop=0;menu()}
 addEventListener('hashchange',()=>va(location.hash.slice(1)));
 book.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;
   e.preventDefault();va(a.hash.slice(1))});
@@ -245,7 +292,8 @@ list=filtre();reperes();
 const accueil=()=>{if(location.hash)history.replaceState(null,'',location.pathname+location.search);va('')};
 accueil();addEventListener('pageshow',e=>{if(e.persisted)accueil()});
 document.fonts&&document.fonts.ready.then(menu);addEventListener('load',menu);
-addEventListener('resize',()=>{menu();if(tour&&!anim){tour=null;montre()}});
+// rotation de l'écran ou fenêtre redimensionnée
+addEventListener('resize',()=>{if(anim){cancelAnimationFrame(anim);anim=0}tour=null;double=paysage.matches;montre();menu()});
 })();
 </script><!--pager:fin-->
 </body></html>
