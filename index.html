@@ -81,10 +81,9 @@ ajuste();document.fonts&&document.fonts.ready.then(ajuste);addEventListener('loa
 .pgp>*{max-width:620px;margin-left:auto;margin-right:auto}
 .pgp article{border:0}
 .pgp .joke{margin-top:0;border-top:0;padding-top:0}
-.pgp.haut{z-index:2;box-shadow:14px 0 34px rgba(0,0,0,.35);backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.pgp.haut::after,.pgp.bas::after{content:"";position:absolute;inset:0;pointer-events:none;opacity:var(--s,0)}
-.pgp.haut::after{background:linear-gradient(90deg,rgba(0,0,0,.38),rgba(0,0,0,.04) 45%,rgba(255,255,255,.35) 82%,rgba(0,0,0,.14))}
-.pgp.bas::after{background:linear-gradient(90deg,rgba(0,0,0,.45),rgba(0,0,0,.08))}
+.pgp.haut{z-index:2}
+.corne{position:absolute;left:0;z-index:3;overflow:visible;pointer-events:none}
+.corne .verso{filter:drop-shadow(-7px 5px 11px rgba(45,28,8,.38))}
 nav a[aria-current]{background:#111;color:#fff;border-radius:2px;box-shadow:0 0 0 3px #111}
 nav{padding-left:3px;padding-right:3px}
 @media (max-width:600px){nav{flex-wrap:nowrap;justify-content:space-between;gap:5px;overflow-x:auto}nav a{font-size:min(2.9vw,.9rem)}}
@@ -94,6 +93,7 @@ nav{padding-left:3px;padding-right:3px}
 const main=document.querySelector('main'),nav=document.querySelector('nav');
 if(!main)return;
 const book=document.createElement('div');book.id='book';
+const NS='http://www.w3.org/2000/svg';
 const pages=[];
 const add=(sec,titre,el)=>{const p=document.createElement('div');p.className='pgp';
   if(titre){const h=document.createElement('h2');h.textContent=titre;p.append(h)}
@@ -106,7 +106,7 @@ const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let list=[],i=0,tour=null,anim=0;
 const filtre=()=>pages;
 function images(){[i-1,i,i+1].forEach(n=>list[n]&&list[n].el.querySelectorAll('img').forEach(m=>m.loading='eager'))}
-function montre(){pages.forEach(p=>{p.el.className='pgp';p.el.removeAttribute('style')});
+function montre(){book.querySelectorAll('.corne').forEach(s=>s.remove());pages.forEach(p=>{p.el.className='pgp';p.el.removeAttribute('style')});
   list[i].el.classList.add('cur');images();repereMenu()}
 function repereMenu(){nav.querySelectorAll('a').forEach(a=>{
   if(a.hash!=='#'+list[i].sec){a.removeAttribute('aria-current');return}
@@ -114,17 +114,44 @@ function repereMenu(){nav.querySelectorAll('a').forEach(a=>{
   const r=a.getBoundingClientRect(),n=nav.getBoundingClientRect();
   if(r.left<n.left)nav.scrollLeft-=n.left-r.left;else if(r.right>n.right)nav.scrollLeft+=r.right-n.right})}
 const repere=()=>book.getBoundingClientRect().top+scrollY-nav.offsetHeight;
+// page qui se corne : la feuille se plie le long d'une ligne oblique, le coin du bas part le premier
 function debut(d){const cible=list[i+d];if(!cible)return false;
   const o=Math.max(0,scrollY-repere()),a=list[i].el,b=cible.el;
   b.classList.add('other');b.style.top=o+'px';
   const haut=d>0?a:b,bas=d>0?b:a;haut.classList.add('haut');bas.classList.add('bas');
-  const y=scrollY+innerHeight/2-(haut.getBoundingClientRect().top+scrollY);
-  haut.style.transformOrigin='0 '+y+'px';
-  tour={d,haut,bas,p:0};pose(0);return true}
-function pose(p){tour.p=p;const q=tour.d>0?p:1-p;
-  tour.haut.style.transform='perspective(1700px) rotateY('+(-96*q)+'deg)';
-  tour.haut.style.setProperty('--s',Math.min(1,q*1.6));tour.bas.style.setProperty('--s',(1-q)*.8)}
-function fin(ok){const de=tour.p,a=ok?1:0,t0=performance.now(),duree=calme?0:180+420*Math.abs(a-de);
+  const r=haut.getBoundingClientRect(),W=r.width,H=r.height;
+  const y0=Math.max(0,-r.top),y1=Math.max(y0+200,Math.min(H,innerHeight-r.top));
+  const svg=document.createElementNS(NS,'svg');svg.setAttribute('class','corne');
+  svg.setAttribute('width',W);svg.setAttribute('height',H);svg.style.top=haut.offsetTop+'px';
+  svg.innerHTML='<defs><linearGradient id="g-ombre" gradientUnits="userSpaceOnUse">'+
+    '<stop offset="0" stop-color="#2d1c08" stop-opacity=".42"/><stop offset=".35" stop-color="#2d1c08" stop-opacity=".16"/><stop offset="1" stop-color="#2d1c08" stop-opacity="0"/></linearGradient>'+
+    '<linearGradient id="g-verso" gradientUnits="userSpaceOnUse">'+
+    '<stop offset="0" stop-color="#a8966f"/><stop offset=".07" stop-color="#d9caa6"/><stop offset=".22" stop-color="#fffaec"/><stop offset=".55" stop-color="#eee3c6"/><stop offset="1" stop-color="#ddcea8"/></linearGradient></defs>'+
+    '<path class="ombre" fill="url(#g-ombre)"/><path class="verso" fill="url(#g-verso)"/>';
+  book.append(svg);
+  tour={d,haut,bas,svg,W,H,y0,y1,p:0};pose(0);return true}
+// garde la partie d'un polygone située d'un côté du pli
+function coupe(pts,f){const out=[];pts.forEach((a,k)=>{const b=pts[(k+1)%pts.length],fa=f(a),fb=f(b);
+  if(fa>=0)out.push(a);
+  if((fa>=0)!==(fb>=0)){const t=fa/(fa-fb);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}});return out}
+function pose(p){tour.p=p;const q=tour.d>0?p:1-p,{W,H,y0,y1,svg,haut}=tour;
+  const t=Math.sin(Math.PI*q)*W*.2,x=(W+2)*(1-q),pente=-2*t/(y1-y0),x0=x+t;
+  // normale au pli, tournée vers la partie soulevée
+  const L=Math.hypot(1,pente),nx=1/L,ny=-pente/L;
+  const cote=c=>(c[0]-x0)*nx+(c[1]-y0)*ny;
+  const page=[[0,0],[W,0],[W,H],[0,H]];
+  const plat=coupe(page,c=>-cote(c)),leve=coupe(page,cote);
+  haut.style.clipPath=q<=0?'none':plat.length>2?'polygon('+plat.map(c=>c[0].toFixed(1)+'px '+c[1].toFixed(1)+'px').join(',')+')':'polygon(0 0,0 0,0 0)';
+  const miroir=leve.map(c=>{const k=cote(c);return[c[0]-2*k*nx,c[1]-2*k*ny]});
+  const trace=pts=>pts.length>2&&q>.002?'M'+pts.map(c=>c[0].toFixed(1)+' '+c[1].toFixed(1)).join('L')+'Z':'';
+  svg.querySelector('.ombre').setAttribute('d',trace(leve));
+  svg.querySelector('.verso').setAttribute('d',trace(miroir));
+  const ym=(y0+y1)/2,px=x0+pente*(ym-y0);
+  const large=Math.max(30,(W-px)*nx);
+  const vers=(id,sens,long)=>{const g=svg.querySelector(id);
+    g.setAttribute('x1',px);g.setAttribute('y1',ym);g.setAttribute('x2',px+sens*nx*long);g.setAttribute('y2',ym+sens*ny*long)};
+  vers('#g-ombre',1,30+90*Math.sin(Math.PI*q));vers('#g-verso',-1,large)}
+function fin(ok){const de=tour.p,a=ok?1:0,t0=performance.now(),duree=calme?0:250+600*Math.abs(a-de);
   const pas=t=>{const k=duree?Math.min(1,(t-t0)/duree):1,e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
     pose(de+(a-de)*(de?1-Math.pow(1-k,3):e));
     if(k<1){anim=requestAnimationFrame(pas);return}
