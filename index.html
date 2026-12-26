@@ -122,6 +122,11 @@ html.pg,html.pg body{height:100%;overflow:hidden}
 #book.double::after{content:"";position:absolute;top:0;bottom:0;left:calc(50% - 26px);width:52px;z-index:6;pointer-events:none;background:linear-gradient(90deg,transparent,rgba(60,38,10,.1) 40%,rgba(60,38,10,.28) 50%,rgba(60,38,10,.1) 60%,transparent)}
 #book.double .pgp.dos{left:0;right:50%;z-index:4;transform-origin:0 0;display:block}
 .corne.lustre{z-index:5}
+/* feuilles opaques : chaque page forme un seul bloc, sans défilement pendant qu'elle tourne (sinon Safari laisse voir au travers) */
+.pgp{isolation:isolate;background-color:var(--bg);z-index:1}
+#book.tourne .pgp{overflow:hidden;-webkit-overflow-scrolling:auto}
+#book.double .pgp.dos{background-color:#f3eddc;-webkit-transform-origin:0 0;will-change:transform}
+#book.tourne .pgp nav{position:relative;background-color:inherit}
 .corne{position:absolute;left:0;top:0;z-index:3;overflow:visible;pointer-events:none}
 .corne .verso{filter:drop-shadow(-7px 5px 11px rgba(45,28,8,.38))}
 nav a[aria-current]{background:#111;color:#fff;border-radius:2px;box-shadow:0 0 0 3px #111}
@@ -170,7 +175,7 @@ let list=[],i=0,tour=null,anim=0;
 const filtre=()=>pages;
 function images(){for(let n=i-2;n<i+4;n++)list[n]&&list[n].el.querySelectorAll('img').forEach(m=>m.loading='eager')}
 function montre(){book.querySelectorAll('.corne').forEach(s=>s.remove());pages.forEach(p=>{p.el.className=p.cls;p.el.removeAttribute('style')});
-  book.classList.toggle('double',double);if(double)i-=i%2;
+  book.classList.remove('tourne');book.classList.toggle('double',double);if(double)i-=i%2;
   if(double){list[i].el.classList.add('cur','g');list[i+1].el.classList.add('cur','d')}else list[i].el.classList.add('cur');
   images();list[i].el.focus({preventScroll:true})}
 function reperes(){pages.forEach(p=>p.el.querySelectorAll(':scope>nav a').forEach(a=>{
@@ -222,12 +227,12 @@ const svgPli=(cls,dedans)=>{const s=document.createElementNS(NS,'svg');s.setAttr
 function debutDouble(d){const b=d>0?i:i-2;if(b<0||b+3>=list.length)return false;
   const [g,recto,verso,dessous]=[0,1,2,3].map(k=>list[b+k].el);
   g.classList.add('cur','g');recto.classList.add('cur','d','haut');dessous.classList.add('cur','d');verso.classList.add('dos');
-  dessous.style.zIndex=1;if(d<0){verso.scrollTop=recto.scrollTop=0}else{verso.scrollTop=dessous.scrollTop=0}
+  book.classList.add('tourne');dessous.style.zIndex=1;if(d<0){verso.scrollTop=recto.scrollTop=0}else{verso.scrollTop=dessous.scrollTop=0}
   const stops=l=>l.map(([o,c,a])=>'<stop offset="'+o+'" stop-color="'+c+'" stop-opacity="'+a+'"/>').join('');
   const fond=svgPli('','<defs><linearGradient id="g-ombre" gradientUnits="userSpaceOnUse">'+stops([[0,'#2d1c08',.42],[.35,'#2d1c08',.16],[1,'#2d1c08',0]])+
     '</linearGradient></defs><path class="ombre" fill="url(#g-ombre)"/><path class="verso" fill="#eee3c6"/>');
   const lustre=svgPli(' lustre','<defs><linearGradient id="g-verso" gradientUnits="userSpaceOnUse">'+
-    stops([[0,'#3c260a',.4],[.08,'#3c260a',.14],[.2,'#fffaec',.45],[.45,'#fffaec',0],[1,'#3c260a',.08]])+'</linearGradient></defs><path fill="url(#g-verso)"/>');
+    stops([[0,'#3c260a',.42],[.08,'#3c260a',.16],[.22,'#fffaec',.14],[.45,'#fffaec',0],[1,'#3c260a',.1]])+'</linearGradient></defs><path fill="url(#g-verso)"/>');
   tour={double:true,d,recto,verso,fond,lustre,W:book.clientWidth,H:book.clientHeight,p:0};pose(0);return true}
 function poseDouble(p){tour.p=p;const q=tour.d>0?p:1-p,{W,H,recto,verso,fond,lustre}=tour,w=W/2;
   const t=Math.sin(Math.PI*q)*w*.2,xm=W-w*q,x0=xm+t,pente=-2*t/H,L=Math.hypot(1,pente),nx=1/L,ny=-pente/L;
