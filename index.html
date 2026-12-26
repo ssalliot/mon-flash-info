@@ -69,6 +69,9 @@ function ajuste(){const s=nav.style;s.setProperty('--menu','10px');
   s.setProperty('--menu',Math.min(16,Math.floor(100*libre/l)/10)+'px')}
 ajuste();document.fonts&&document.fonts.ready.then(ajuste);addEventListener('load',ajuste);addEventListener('resize',ajuste)})();
 </script>
+<style>/* photos façon vieux journal : noir et blanc légèrement sépia */
+figure img{filter:grayscale(1) sepia(.32) contrast(1.05) brightness(1.02)}
+</style>
 <!--pager:debut--><style>
 .pg main{display:none!important}
 .pg .wrap{padding-bottom:calc(24px + env(safe-area-inset-bottom))}
