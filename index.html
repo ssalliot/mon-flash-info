@@ -176,6 +176,17 @@ nav{padding-left:3px;padding-right:3px}
 #book.double .pgp.une .manchette{grid-column:1;grid-row:1/3}
 #book.double.seule::after{display:none}
 #book.double.couv::after{z-index:1}
+/* une seule page quel que soit le sens ; la barre des rubriques est fixe, seules les pages glissent */
+#barre{position:absolute;left:0;right:0;top:0;z-index:20;background:var(--bg);padding:env(safe-area-inset-top) max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left))}
+#barre>nav{margin:4px auto 0;max-width:1100px;flex-wrap:nowrap;justify-content:space-between;gap:3px}
+#barre>nav a{white-space:nowrap}
+#book .pgp{top:var(--barre,48px);padding-top:8px}
+#book.large .pgp{padding-left:max(18px,env(safe-area-inset-left));padding-right:max(18px,env(safe-area-inset-right))}
+#book.large .pgp>*{max-width:1100px}
+#book.large .pgp article{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;align-items:start}
+#book.large .pgp.une .colonnes{grid-template-columns:minmax(0,1.55fr) repeat(3,minmax(0,1fr));grid-template-rows:repeat(2,minmax(0,1fr))}
+#book.large .pgp.une .manchette{grid-column:1;grid-row:1/3}
+#book.large .pgp.une>header h1.titre{font-size:min(9vw,9dvh,72px)}
 </style>
 <script>
 (()=>{
@@ -186,11 +197,12 @@ const book=document.createElement('div');book.id='book';
 const NS='http://www.w3.org/2000/svg';
 const pages=[];
 const copie=()=>{const c=nav.cloneNode(true);c.removeAttribute('style');return c};
+const barre=document.createElement('div');barre.id='barre';
 const feuille=(sec,cls)=>{const p=document.createElement('div');p.className='pgp'+(cls?' '+cls:'');p.tabIndex=-1;
   book.append(p);pages.push({sec,el:p,cls:p.className});return p};
 const une=feuille('une','une');
 const secs=[...main.querySelectorAll(':scope>section')];
-const add=(sec,titre,el)=>{const p=feuille(sec),n=pages.length;p.append(copie());
+const add=(sec,titre,el)=>{const p=feuille(sec),n=pages.length;
   const h=document.createElement('h2'),t=document.createElement('span'),f=document.createElement('span');
   t.textContent=titre;f.className='folio';f.innerHTML='<a href="#une">La Une</a>page '+n;h.append(t,f);p.append(h);
   const c=el.cloneNode(true);c.removeAttribute('id');p.append(c);return n};
@@ -201,7 +213,7 @@ const j=main.querySelector('.joke');if(j)add('detente','Détente',j);
 const pied=document.querySelector('footer');if(pied)pages[pages.length-1].el.append(pied.cloneNode(true));
 // la Une : le titre du journal et le premier article de chaque rubrique, avec son numéro de page
 const tete=document.querySelector('header');if(tete)une.append(tete.cloneNode(true));
-une.append(copie());
+barre.append(copie());book.append(barre);
 const resume=t=>{const m=t.match(/^.{40,}?[.!?…](?=\s+[A-ZÀÉÈÎÔÇ«0-9])/);return m?m[0]:t};
 const colonnes=document.createElement('div');colonnes.className='colonnes';
 tetes.forEach((o,k)=>{const a=document.createElement('a');a.className='tete'+(k?'':' manchette');a.href='#p'+o.n;a.lang='fr';
@@ -231,29 +243,29 @@ function ajuste(){const u=une;if(!u.clientHeight)return;
   c.forEach(t=>{const n=lignes(t),r=t.querySelector('span.r');if(n<1)return;r.style.display='';r.style.webkitLineClamp=n})}
 document.body.append(book);document.documentElement.classList.add('pg');
 // paysage ou portrait : on mesure la place réellement disponible
-const enLarge=()=>book.clientWidth>book.clientHeight;
+const enLarge=()=>false; // jamais deux pages côte à côte (demande du 27/12)
 let double=enLarge();
 const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
 let list=[],i=0,tour=null,anim=0;
 const filtre=()=>double||!suite?pages:pages.filter(p=>p!==suite);
 function images(){for(let n=i-2;n<i+4;n++)list[n]&&list[n].el.querySelectorAll('img').forEach(m=>m.loading='eager')}
 function montre(){book.querySelectorAll('.corne').forEach(s=>s.remove());pages.forEach(p=>{p.el.className=p.cls;p.el.removeAttribute('style')});
-  book.classList.remove('tourne','couv','seule');book.style.removeProperty('--pli');book.classList.toggle('double',double);
+  book.classList.remove('tourne','couv','seule');book.style.removeProperty('--pli');book.classList.toggle('double',double);book.classList.toggle('large',book.clientWidth>book.clientHeight);
   etale();list=filtre();i=Math.min(i,list.length-1);if(double&&i)i-=(i-1)%2;
   if(double&&i){list[i].el.classList.add('cur','g');list[i+1].el.classList.add('cur','d')}else{list[i].el.classList.add('cur');if(double)book.classList.add('seule')}
+  reperes();menu();
   if(!i)ajuste();
   images();list[i].el.focus({preventScroll:true})}
-function reperes(){pages.forEach(p=>p.el.querySelectorAll(':scope>nav a').forEach(a=>{
-  if(a.hash==='#'+p.sec)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')}))}
+function reperes(k=i){const sec=list[k].sec;barre.querySelectorAll('a').forEach(a=>{
+  if(a.hash==='#'+sec)a.setAttribute('aria-current','true');else a.removeAttribute('aria-current')})}
 // taille du menu : la plus grande qui tient sur une ligne
-function menu(){const n=list[i].el.querySelector(':scope>nav');if(!n)return;const r=document.documentElement.style,u=une.querySelector(':scope>nav');
+function menu(){const n=barre.firstChild,r=document.documentElement.style;if(!book.clientWidth)return;
   n.style.setProperty('--menu','10px');
   const l=[...n.children].reduce((t,a)=>t+a.getBoundingClientRect().width,0);
   n.style.removeProperty('--menu');
-  // la Une occupe tout l'écran, les autres pages la moitié en paysage
-  const taille=large=>Math.max(8,Math.min(16,Math.floor(100*(large-36-6-4*(n.children.length-1)-2)/l)/10))+'px';
-  r.setProperty('--menu',taille(double?book.clientWidth/2:book.clientWidth));
-  u&&u.style.setProperty('--menu',taille(book.clientWidth))}
+  const large=Math.min(book.clientWidth,1136);
+  r.setProperty('--menu',Math.max(8,Math.min(16,Math.floor(100*(large-36-6-4*(n.children.length-1)-2)/l)/10))+'px');
+  r.setProperty('--barre',barre.offsetHeight+'px')}
 // page (ou double page) voisine dans le sens d
 const voisine=d=>!double?i+d:d>0?(i?i+2:1):(i===1?0:i-2);
 const existe=v=>v>=0&&v<list.length&&(!double||!v||v+1<list.length);
@@ -261,7 +273,7 @@ function debut(d,vers=voisine(d)){if(!existe(vers)||vers===i)return false;
   const place=(x,cls)=>{const els=double&&x?[list[x].el,list[x+1].el]:[list[x].el];
     els.forEach((el,k)=>{el.classList.add(cls);if(double&&x)el.classList.add(k?'d':'g')});return els};
   const sort=place(i,'cur'),entre=place(vers,'other');entre.forEach(el=>el.scrollTop=0);
-  book.classList.remove('seule');book.classList.add('tourne');if(!vers)ajuste();
+  book.classList.remove('seule');book.classList.add('tourne');reperes(vers);if(!vers)ajuste();
   tour={d,saut:vers,sort,entre,p:0};pose(0);return true}
 // glissement simple : la page quitte l'écran d'un côté pendant que la suivante arrive de l'autre
 function pose(p){tour.p=p;const W=book.clientWidth,{d,sort,entre}=tour;
@@ -317,7 +329,7 @@ function va(h){if(anim){cancelAnimationFrame(anim);anim=0}tour=null;
 addEventListener('hashchange',()=>va(location.hash.slice(1)));
 book.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;
   e.preventDefault();aller(a.hash.slice(1))});
-list=filtre();reperes();
+list=filtre();
 // à chaque chargement, on arrive sur la Une (même si l'adresse garde une ancienne rubrique)
 const accueil=()=>{if(location.hash)history.replaceState(null,'',location.pathname+location.search);va('')};
 accueil();addEventListener('pageshow',e=>{if(e.persisted)accueil()});
