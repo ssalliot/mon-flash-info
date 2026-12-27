@@ -120,6 +120,7 @@ html.pg,html.pg body{height:100%;overflow:hidden}
 .colonnes{columns:2;column-gap:24px;column-rule:1px solid var(--rule)}
 .colonnes .tete{break-inside:avoid;border-bottom:1px solid var(--rule);padding-bottom:10px;margin-bottom:12px;hyphens:auto}
 .pgp.haut{z-index:2}
+#book.tourne::after,#book.tourne::before{display:none}
 /* paysage : deux pages côte à côte */
 #book.double .pgp.g{right:50%}
 #book.double .pgp.d{left:50%}
@@ -253,89 +254,20 @@ function menu(){const n=list[i].el.querySelector(':scope>nav');if(!n)return;cons
   const taille=large=>Math.max(8,Math.min(16,Math.floor(100*(large-36-6-4*(n.children.length-1)-2)/l)/10))+'px';
   r.setProperty('--menu',taille(double?book.clientWidth/2:book.clientWidth));
   u&&u.style.setProperty('--menu',taille(book.clientWidth))}
-// page qui se corne : la feuille se plie le long d'une ligne oblique, le coin du bas part le premier
 // page (ou double page) voisine dans le sens d
 const voisine=d=>!double?i+d:d>0?(i?i+2:1):(i===1?0:i-2);
 const existe=v=>v>=0&&v<list.length&&(!double||!v||v+1<list.length);
 function debut(d,vers=voisine(d)){if(!existe(vers)||vers===i)return false;
-  const couv=double&&(!i||!vers);if(double&&!couv)return debutDouble(d,vers);
-  let haut,saut=vers;
-  if(couv){ // la Une, pleine largeur, se tourne au-dessus des deux pages
-    haut=une;const k0=i||vers;
-    [list[k0].el,list[k0+1].el].forEach((e,k)=>{e.classList.add('cur',k?'d':'g');e.scrollTop=0});
-    une.classList.add('cur','haut');book.classList.remove('seule');book.classList.add('couv','tourne');if(d<0)ajuste()}
-  else{const cible=list[vers];
-    const a=list[i].el,b=cible.el;b.classList.add('other');b.scrollTop=0;
-    haut=d>0?a:b;const bas=d>0?b:a;haut.classList.add('haut');bas.classList.add('bas');if(haut===une||bas===une)ajuste()}
-  const W=book.clientWidth,H=book.clientHeight,y0=0,y1=H;
-  const svg=document.createElementNS(NS,'svg');svg.setAttribute('class','corne');
-  svg.setAttribute('width',W);svg.setAttribute('height',H);
-  svg.innerHTML='<defs><linearGradient id="g-ombre" gradientUnits="userSpaceOnUse">'+
-    '<stop offset="0" stop-color="#2d1c08" stop-opacity=".42"/><stop offset=".35" stop-color="#2d1c08" stop-opacity=".16"/><stop offset="1" stop-color="#2d1c08" stop-opacity="0"/></linearGradient>'+
-    '<linearGradient id="g-verso" gradientUnits="userSpaceOnUse">'+
-    '<stop offset="0" stop-color="#a9a498"/><stop offset=".07" stop-color="#d5d0c4"/><stop offset=".22" stop-color="#fbf8f0"/><stop offset=".55" stop-color="#ebe6da"/><stop offset="1" stop-color="#dad5c9"/></linearGradient></defs>'+
-    '<path class="ombre" fill="url(#g-ombre)"/><path class="verso" fill="url(#g-verso)"/>';
-  book.append(svg);
-  tour={d,saut,haut,svg,W,H,y0,y1,p:0};pose(0);return true}
-// garde la partie d'un polygone située d'un côté du pli
-function coupe(pts,f){const out=[];pts.forEach((a,k)=>{const b=pts[(k+1)%pts.length],fa=f(a),fb=f(b);
-  if(fa>=0)out.push(a);
-  if((fa>=0)!==(fb>=0)){const t=fa/(fa-fb);out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t])}});return out}
-function pose(p){if(tour.double)return poseDouble(p);tour.p=p;const q=tour.d>0?p:1-p,{W,H,y0,y1,svg,haut}=tour;
-  const t=Math.sin(Math.PI*q)*W*.2,x=(W+2)*(1-q),pente=-2*t/(y1-y0),x0=x+t;
-  // normale au pli, tournée vers la partie soulevée
-  const L=Math.hypot(1,pente),nx=1/L,ny=-pente/L;
-  const cote=c=>(c[0]-x0)*nx+(c[1]-y0)*ny;
-  const page=[[0,0],[W,0],[W,H],[0,H]];
-  const plat=coupe(page,c=>-cote(c)),leve=coupe(page,cote);
-  haut.style.clipPath=q<=0?'none':plat.length>2?'polygon('+plat.map(c=>c[0].toFixed(1)+'px '+c[1].toFixed(1)+'px').join(',')+')':'polygon(0 0,0 0,0 0)';
-  const miroir=leve.map(c=>{const k=cote(c);return[c[0]-2*k*nx,c[1]-2*k*ny]});
-  const trace=pts=>pts.length>2&&q>.002?'M'+pts.map(c=>c[0].toFixed(1)+' '+c[1].toFixed(1)).join('L')+'Z':'';
-  svg.querySelector('.ombre').setAttribute('d',trace(leve));
-  svg.querySelector('.verso').setAttribute('d',trace(miroir));
-  const ym=(y0+y1)/2,px=x0+pente*(ym-y0);
-  const large=Math.max(30,(W-px)*nx);
-  const vers=(id,sens,long)=>{const g=svg.querySelector(id);
-    g.setAttribute('x1',px);g.setAttribute('y1',ym);g.setAttribute('x2',px+sens*nx*long);g.setAttribute('y2',ym+sens*ny*long)};
-  vers('#g-ombre',1,30+90*Math.sin(Math.PI*q));vers('#g-verso',-1,large)}
-// deux pages : la feuille de droite passe à gauche ; son verso est la page suivante
-const svgPli=(cls,dedans)=>{const s=document.createElementNS(NS,'svg');s.setAttribute('class','corne'+cls);
-  s.setAttribute('width',book.clientWidth);s.setAttribute('height',book.clientHeight);s.innerHTML=dedans;book.append(s);return s};
-function debutDouble(d,vers){const avant=d>0?i:vers,apres=d>0?vers:i;
-  const [g,recto,verso,dessous]=[avant,avant+1,apres,apres+1].map(k=>list[k].el);
-  g.classList.add('cur','g');recto.classList.add('cur','d','haut');dessous.classList.add('cur','d');verso.classList.add('dos');
-  book.classList.add('tourne');dessous.style.zIndex=1;if(d<0){verso.scrollTop=recto.scrollTop=0}else{verso.scrollTop=dessous.scrollTop=0}
-  const stops=l=>l.map(([o,c,a])=>'<stop offset="'+o+'" stop-color="'+c+'" stop-opacity="'+a+'"/>').join('');
-  const fond=svgPli('','<defs><linearGradient id="g-ombre" gradientUnits="userSpaceOnUse">'+stops([[0,'#2d1c08',.42],[.35,'#2d1c08',.16],[1,'#2d1c08',0]])+
-    '</linearGradient></defs><path class="ombre" fill="url(#g-ombre)"/><path class="verso" style="fill:var(--bg)"/>');
-  const lustre=svgPli(' lustre','<defs><linearGradient id="g-verso" gradientUnits="userSpaceOnUse">'+
-    stops([[0,'#3c260a',.42],[.08,'#3c260a',.16],[.22,'#fbf8f0',.14],[.45,'#fbf8f0',0],[1,'#3c260a',.1]])+'</linearGradient></defs><path fill="url(#g-verso)"/>');
-  tour={double:true,d,saut:vers,recto,verso,fond,lustre,W:book.clientWidth,H:book.clientHeight,p:0};pose(0);return true}
-function poseDouble(p){tour.p=p;const q=tour.d>0?p:1-p,{W,H,recto,verso,fond,lustre}=tour,w=W/2;
-  const t=Math.sin(Math.PI*q)*w*.2,xm=W-w*q,x0=xm+t,pente=-2*t/H,L=Math.hypot(1,pente),nx=1/L,ny=-pente/L;
-  const cote=c=>(c[0]-x0)*nx+c[1]*ny;
-  const miroir=c=>{const k=cote(c);return[c[0]-2*k*nx,c[1]-2*k*ny]};
-  const page=[[w,0],[W,0],[W,H],[w,H]];
-  const plat=coupe(page,c=>-cote(c)),leve=q>.001?coupe(page,cote):[];
-  const poly=pts=>pts.length>2?'polygon('+pts.map(c=>c[0].toFixed(1)+'px '+c[1].toFixed(1)+'px').join(',')+')':'polygon(0 0,0 0,0 0)';
-  recto.style.clipPath=q<=.001?'none':poly(plat.map(c=>[c[0]-w,c[1]]));
-  // position du verso : retourné sur la feuille, puis rabattu autour du pli
-  const o=miroir([W,0]),u=miroir([W-1,0]),v=miroir([W,1]);
-  verso.style.transform='matrix('+[u[0]-o[0],u[1]-o[1],v[0]-o[0],v[1]-o[1],o[0],o[1]].join(',')+')';
-  verso.style.clipPath=poly(leve.map(c=>[W-c[0],c[1]]));
-  const trace=pts=>pts.length>2?'M'+pts.map(c=>c[0].toFixed(1)+' '+c[1].toFixed(1)).join('L')+'Z':'';
-  const rabat=trace(leve.map(miroir));
-  fond.querySelector('.ombre').setAttribute('d',trace(leve));
-  fond.querySelector('.verso').setAttribute('d',rabat);
-  lustre.querySelector('path').setAttribute('d',rabat);
-  // en arrivant à plat, les reflets s'effacent et le pli central revient : la feuille a la teinte d'une page normale
-  const vif=Math.min(1,(1-q)*2.5);lustre.style.opacity=vif;fond.querySelector('.verso').style.opacity=vif;fond.querySelector('.ombre').style.opacity=vif;
-  book.style.setProperty('--pli',Math.max(0,(q-.8)/.2));
-  const px=xm,ym=H/2;
-  const vers=(svg,id,sens,long)=>{const g=svg.querySelector(id);
-    g.setAttribute('x1',px);g.setAttribute('y1',ym);g.setAttribute('x2',px+sens*nx*long);g.setAttribute('y2',ym+sens*ny*long)};
-  vers(fond,'#g-ombre',1,30+110*Math.sin(Math.PI*q));vers(lustre,'#g-verso',-1,Math.max(30,(W-xm)*nx))}
-function fin(ok,temps,apres){const de=tour.p,a=ok?1:0,t0=performance.now(),duree=calme?0:temps||250+600*Math.abs(a-de);
+  const place=(x,cls)=>{const els=double&&x?[list[x].el,list[x+1].el]:[list[x].el];
+    els.forEach((el,k)=>{el.classList.add(cls);if(double&&x)el.classList.add(k?'d':'g')});return els};
+  const sort=place(i,'cur'),entre=place(vers,'other');entre.forEach(el=>el.scrollTop=0);
+  book.classList.remove('seule');book.classList.add('tourne');if(!vers)ajuste();
+  tour={d,saut:vers,sort,entre,p:0};pose(0);return true}
+// glissement simple : la page quitte l'écran d'un côté pendant que la suivante arrive de l'autre
+function pose(p){tour.p=p;const W=book.clientWidth,{d,sort,entre}=tour;
+  sort.forEach(el=>el.style.transform='translate3d('+(-d*p*W)+'px,0,0)');
+  entre.forEach(el=>el.style.transform='translate3d('+(d*(1-p)*W)+'px,0,0)')}
+function fin(ok,temps,apres){const de=tour.p,a=ok?1:0,t0=performance.now(),duree=calme?0:temps||160+180*Math.abs(a-de);
   const pas=t=>{const k=duree?Math.min(1,(t-t0)/duree):1,e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
     pose(de+(a-de)*(de?1-Math.pow(1-k,3):e));
     if(k<1){anim=requestAnimationFrame(pas);return}
@@ -448,6 +380,7 @@ nav a[aria-current]{background:var(--red);color:#fff;border-radius:0;box-shadow:
 .pgp.une .tete strong{font:400 1.18em/1.2 'Anton',Impact,sans-serif;text-transform:uppercase;hyphens:manual;text-wrap:balance}
 .pgp.une .manchette strong{font-size:1.75em;line-height:1.18}
 .pgp.une .tete em{font-family:'Courier New',Courier,monospace;font-style:normal;font-weight:700;color:var(--red)}
+#book.tourne::after,#book.tourne::before{display:none!important}
 </style>
 
 </body></html>
